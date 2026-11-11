@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import IconPlus from '@tabler/icons-svelte-runes/icons/plus';
-  import IconPhoneCheck from '@tabler/icons-svelte-runes/icons/phone-check';
+  import IconSitemap from '@tabler/icons-svelte-runes/icons/sitemap';
   import IconEdit from '@tabler/icons-svelte-runes/icons/edit';
   import IconTrash from '@tabler/icons-svelte-runes/icons/trash';
   import IconCircle from '@tabler/icons-svelte-runes/icons/circle';
@@ -213,7 +213,7 @@
 
 <div class="space-y-6">
   <PageHeader
-    icon={IconPhoneCheck}
+    icon={IconSitemap}
     title={t('teams.title')}
     subtitle={t('teams.subtitle')}
   >
