@@ -399,6 +399,7 @@ type cannedResponseApplication interface {
 
 type worklogApplication interface {
 	Create(int, services.WorklogMutationInput) (*services.WorklogMutationResult, error)
+	CreateBatch(int, []services.WorklogMutationInput) ([]*services.WorklogMutationResult, error)
 	Update(int, int, services.WorklogMutationInput) (*services.WorklogMutationResult, error)
 	Delete(int) error
 	Get(int) (*models.Worklog, error)
