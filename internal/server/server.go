@@ -2037,6 +2037,7 @@ func (s *Server) initialize() error {
 		CannedResponses:              cannedResponseService,
 		PagePublication:              knowledgePublication,
 		Worklogs:                     timeWorklogService,
+		Holidays:                     services.NewTimeHolidayService(s.db),
 		TimeAccess:                   timePermissionService,
 		TimeProjects:                 services.NewTimeProjectApplicationService(s.db, timePermissionService, v2Access),
 		Timers:                       timerService,

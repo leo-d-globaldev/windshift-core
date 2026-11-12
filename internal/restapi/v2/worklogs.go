@@ -15,6 +15,7 @@ import (
 
 func registerWorklogRoutes(builder *routeBuilder, deps Deps) {
 	builder.RawResponse[services.WorklogAggregate](http.MethodGet, "/time/worklogs/aggregate", http.StatusOK, "application/json", AuthAuthenticated, []string{"time:read"}, aggregateWorklogs(deps))
+	builder.Read("/time/holidays", AuthAuthenticated, []string{"time:read"}, listHolidays(deps))
 	builder.Page("/time/worklogs", AuthAuthenticated, []string{"time:read"}, listWorklogs(deps))
 	builder.Read("/time/worklogs/{worklog_id}", AuthAuthenticated, []string{"time:read"}, getWorklog(deps))
 	builder.JSON(http.MethodPost, "/time/worklogs", http.StatusCreated, false, AuthAuthenticated, []string{"time:write"}, createWorklog(deps))
@@ -647,5 +648,43 @@ func worklogError(err error) error {
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	default:
 		return internalError(err)
+	}
+}
+
+// listHolidays returns the public holidays that time tracking should treat as
+// non-working days. Any authenticated caller may read them; a missing calendar
+// yields calendar_found=false rather than an error.
+func listHolidays(deps Deps) readOperation[services.HolidayResult] {
+	return func(r *http.Request) (services.HolidayResult, error) {
+		if _, err := principal(r); err != nil {
+			return services.HolidayResult{}, err
+		}
+		fromRaw, toRaw := r.URL.Query().Get("from"), r.URL.Query().Get("to")
+		if fromRaw == "" || toRaw == "" {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request", "from and to (YYYY-MM-DD) are required")
+		}
+		from, err := time.Parse(time.DateOnly, fromRaw)
+		if err != nil {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request", "from must use YYYY-MM-DD")
+		}
+		to, err := time.Parse(time.DateOnly, toRaw)
+		if err != nil {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request", "to must use YYYY-MM-DD")
+		}
+		if to.Before(from) {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request", "to must not be before from")
+		}
+		if int(to.Sub(from).Hours()/24) > maxWorklogReportRangeDays {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request",
+				fmt.Sprintf("range exceeds %d days; split the request into smaller ranges", maxWorklogReportRangeDays))
+		}
+		if deps.Holidays == nil {
+			return services.HolidayResult{Holidays: []services.PublicHoliday{}}, nil
+		}
+		result, err := deps.Holidays.Between(r.Context(), from, to)
+		if err != nil {
+			return services.HolidayResult{}, internalError(err)
+		}
+		return *result, nil
 	}
 }

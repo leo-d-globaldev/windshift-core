@@ -30107,6 +30107,51 @@
         ],
         "type": "object"
       },
+      "GetTimeHolidaysResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "calendar_found": {
+                "description": "The calendar found value.",
+                "type": "boolean"
+              },
+              "holidays": {
+                "description": "The holidays value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": {
+                      "description": "The date value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "calendar_found",
+              "holidays"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetTimeProjectCategoriesCategoryIdResult": {
         "additionalProperties": false,
         "properties": {
@@ -116521,6 +116566,70 @@
         ]
       }
     },
+    "/time/holidays": {
+      "get": {
+        "description": "List public holidays. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "operationId": "getTimeHolidays",
+        "parameters": [
+          {
+            "description": "First civil date of the range (inclusive).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last civil date of the range (inclusive).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetTimeHolidaysResult"
+                }
+              }
+            },
+            "description": "List public holidays response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List public holidays",
+        "tags": [
+          "Time tracking"
+        ],
+        "x-required-scopes": [
+          "time:read"
+        ]
+      }
+    },
     "/time/project-categories": {
       "get": {
         "description": "List time project categories. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -118068,7 +118177,7 @@
     },
     "/time/worklogs/bulk": {
       "post": {
-        "description": ". The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "description": "Create worklogs in bulk. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
         "operationId": "postTimeWorklogsBulk",
         "parameters": [],
         "requestBody": {
@@ -118090,7 +118199,7 @@
                 }
               }
             },
-            "description": "Successful response."
+            "description": "Create worklogs in bulk response."
           },
           "400": {
             "$ref": "#/components/responses/InvalidRequestError"
@@ -118119,7 +118228,10 @@
             "BearerAuth": []
           }
         ],
-        "summary": "",
+        "summary": "Create worklogs in bulk",
+        "tags": [
+          "Time tracking"
+        ],
         "x-required-scopes": [
           "time:write"
         ]

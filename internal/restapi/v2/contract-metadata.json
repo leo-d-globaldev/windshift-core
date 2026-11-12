@@ -9438,6 +9438,43 @@
         ]
       }
     },
+    "/time/holidays": {
+      "get": {
+        "description": "List public holidays. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "parameters": [
+          {
+            "Name": "from",
+            "In": "query",
+            "Description": "First civil date of the range (inclusive).",
+            "Required": false,
+            "Schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "Name": "to",
+            "In": "query",
+            "Description": "Last civil date of the range (inclusive).",
+            "Required": false,
+            "Schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "List public holidays",
+        "tags": [
+          "Time tracking"
+        ]
+      }
+    },
     "/time/project-categories": {
       "get": {
         "description": "List time project categories. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -10178,6 +10215,25 @@
           "500": {}
         },
         "summary": "Aggregate worklogs for reports",
+        "tags": [
+          "Time tracking"
+        ]
+      }
+    },
+    "/time/worklogs/bulk": {
+      "post": {
+        "description": "Create worklogs in bulk. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "parameters": [],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Create worklogs in bulk",
         "tags": [
           "Time tracking"
         ]

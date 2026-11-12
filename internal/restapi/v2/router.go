@@ -409,6 +409,11 @@ type worklogApplication interface {
 	Aggregate(ctx context.Context, filter repository.WorklogDetailFilter, timezone string) (*services.WorklogAggregate, error)
 }
 
+// holidayReader supplies public holidays for time tracking.
+type holidayReader interface {
+	Between(ctx context.Context, from, to time.Time) (*services.HolidayResult, error)
+}
+
 type timeAccess interface {
 	CanBookTimeOnProject(int, int) (bool, error)
 	CanEditWorklog(int, int) (bool, error)
@@ -590,6 +595,7 @@ type Deps struct {
 	CannedResponses              cannedResponseApplication
 	PagePublication              *services.KnowledgePublicationService
 	Worklogs                     worklogApplication
+	Holidays                     holidayReader // optional; nil reports no calendar
 	TimeAccess                   timeAccess
 	TimeProjects                 timeProjectApplication
 	Timers                       timerApplication
@@ -1082,6 +1088,9 @@ func applyParameterCorrections(route *Route) {
 		} else {
 			upsertParameter(route, booleanQuery("include_global", "Includes global iterations alongside the workspace's own.", false))
 		}
+	case "GET /time/holidays":
+		upsertParameter(route, dateQuery("from", "First civil date of the range (inclusive)."))
+		upsertParameter(route, dateQuery("to", "Last civil date of the range (inclusive)."))
 	case "GET /time/worklogs":
 		upsertParameter(route, positiveIDQuery("project_id", "Restricts worklogs to one time project."))
 		fallthrough
