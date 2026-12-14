@@ -76862,6 +76862,33 @@
             "description": "The content value.",
             "type": "string"
           },
+          "import": {
+            "additionalProperties": false,
+            "description": "The import value.",
+            "nullable": true,
+            "properties": {
+              "author_id": {
+                "description": "The author id value.",
+                "type": "integer"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "author_id"
+            ],
+            "type": "object"
+          },
           "is_private": {
             "description": "The is private value.",
             "type": "boolean"
@@ -81395,6 +81422,41 @@
             "description": "The estimate minutes value.",
             "nullable": true,
             "type": "integer"
+          },
+          "import": {
+            "additionalProperties": false,
+            "description": "The import value.",
+            "nullable": true,
+            "properties": {
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "creator_id": {
+                "description": "The creator id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "reporter_id": {
+                "description": "The reporter id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "workspace_item_number": {
+                "description": "The workspace item number value.",
+                "nullable": true,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           },
           "inherit_project": {
             "description": "The inherit project value.",

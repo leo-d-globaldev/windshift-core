@@ -121,6 +121,11 @@ type ItemCreationParams struct {
 	// import time. Both fall back to time.Now() when nil.
 	CreatedAt *time.Time
 	UpdatedAt *time.Time
+	// WorkspaceItemNumber pins the number of the new item inside its workspace
+	// (the Jira issue number of a migration, so FECO-123 stays FECO-123). It must
+	// be free in items and in item_key_reservations; later normal items continue
+	// from MAX+1. Nil takes the next number.
+	WorkspaceItemNumber *int
 	// SkipAssigneeTrigger suppresses the coding-agent assignee trigger for
 	// bulk paths (e.g. the Jira importer) where pre-assigned items must not
 	// each start an agent run.

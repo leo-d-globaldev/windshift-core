@@ -247,9 +247,17 @@ func (c *itemCreation) insert() (int, error) {
 		if err != nil {
 			return 0, fmt.Errorf("failed to generate frac_index: %w", err)
 		}
-		itemNumber, err := repository.NewItemRepository(c.db).GetNextWorkspaceItemNumber(tx, c.params.WorkspaceID)
-		if err != nil {
-			return 0, fmt.Errorf("failed to generate workspace item number: %w", err)
+		var itemNumber int
+		if c.params.WorkspaceItemNumber != nil {
+			itemNumber = *c.params.WorkspaceItemNumber
+			if err := repository.NewItemRepository(c.db).ReserveWorkspaceItemNumber(tx, c.params.WorkspaceID, itemNumber); err != nil {
+				return 0, err
+			}
+		} else {
+			itemNumber, err = repository.NewItemRepository(c.db).GetNextWorkspaceItemNumber(tx, c.params.WorkspaceID)
+			if err != nil {
+				return 0, fmt.Errorf("failed to generate workspace item number: %w", err)
+			}
 		}
 		itemID, err := c.insertRow(tx, itemNumber, fracIndex)
 		if err != nil {

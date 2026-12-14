@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"windshift/internal/database"
+	"windshift/internal/itemevents"
 	"windshift/internal/models"
 	"windshift/internal/repository"
 	"windshift/internal/validation"
@@ -47,6 +48,19 @@ type ItemCreateInput struct {
 	CustomFieldValues map[string]any
 	MilestoneIDs      []int
 	LabelIDs          []int
+	// Import is set only by a migration run by a system administrator (the v2
+	// handler checks that). It keeps the source system's dates, people and issue
+	// number and creates the item without notifications, webhooks or automation.
+	Import *ItemImportInput
+}
+
+// ItemImportInput carries what a migration keeps from the source system.
+type ItemImportInput struct {
+	CreatedAt           *time.Time
+	UpdatedAt           *time.Time
+	ReporterID          *int
+	CreatorID           *int
+	WorkspaceItemNumber *int
 }
 
 // ItemCreateResult contains the committed item and mandatory-template detail
@@ -155,6 +169,22 @@ func (s *ItemCreationService) create(
 		return nil, err
 	}
 
+	creatorID, validatingUserID := &actorUserID, actorUserID
+	eventMetadata := itemEventMetadata(actorUserID, "application", actionContext)
+	var importCreatedAt, importUpdatedAt *time.Time
+	var importReporterID, importNumber *int
+	if imp := input.Import; imp != nil {
+		// A migration keeps the source identity: no assignee permission check, source dates and people,
+		// and the item.created fact is tagged as an import so nothing is announced.
+		validatingUserID = 0
+		if imp.CreatorID != nil {
+			creatorID = imp.CreatorID
+		}
+		eventMetadata = itemevents.Import("api-import")
+		importCreatedAt, importUpdatedAt = imp.CreatedAt, imp.UpdatedAt
+		importReporterID, importNumber = imp.ReporterID, imp.WorkspaceItemNumber
+	}
+
 	var mandatoryTemplate MandatoryTemplateInfo
 	itemID, err := CreateItem(s.db, ItemCreationParams{
 		WorkspaceID:           input.WorkspaceID,
@@ -173,7 +203,7 @@ func (s *ItemCreationService) create(
 		TimeProjectID:         input.TimeProjectID,
 		AssigneeID:            input.AssigneeID,
 		TeamID:                input.TeamID,
-		CreatorID:             &actorUserID,
+		CreatorID:             creatorID,
 		DueDate:               input.DueDate,
 		StartDate:             input.StartDate,
 		EndDate:               input.EndDate,
@@ -181,10 +211,16 @@ func (s *ItemCreationService) create(
 		StoryPoints:           input.StoryPoints,
 		EstimateMinutes:       input.EstimateMinutes,
 		CustomFieldValuesJSON: customFieldValuesJSON,
-		ValidatingUserID:      actorUserID,
+		ValidatingUserID:      validatingUserID,
 		PermService:           s.perm,
 		MandatoryTemplateOut:  &mandatoryTemplate,
-		EventMetadata:         itemEventMetadata(actorUserID, "application", actionContext),
+		EventMetadata:         eventMetadata,
+		CreatedAt:             importCreatedAt,
+		UpdatedAt:             importUpdatedAt,
+		ReporterID:            importReporterID,
+		WorkspaceItemNumber:   importNumber,
+		SkipAssigneeTrigger:   input.Import != nil,
+		SkipMandatoryTemplate: input.Import != nil,
 	})
 	if err != nil {
 		return nil, err
@@ -193,6 +229,9 @@ func (s *ItemCreationService) create(
 	item, err := repository.NewItemRepository(s.db).FindByIDWithDetails(int(itemID))
 	if err != nil {
 		return nil, fmt.Errorf("load created item: %w", err)
+	}
+	if input.Import != nil {
+		return &ItemCreateResult{Item: item, MandatoryTemplate: mandatoryTemplate}, nil
 	}
 	if contextual, ok := s.emitter.(contextualItemCreatedEmitter); ok && actionContext != nil {
 		contextual.EmitItemCreatedWithContext(item, actorUserID, *actionContext, actorUsername)

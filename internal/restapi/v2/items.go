@@ -58,6 +58,17 @@ type itemCreateRequest struct {
 	CustomFieldValues map[string]any `json:"custom_field_values"`
 	MilestoneIDs      []int          `json:"milestone_ids"`
 	LabelIDs          []int          `json:"label_ids"`
+	// Import is for migrations only and needs a system administrator: it keeps the source
+	// system's dates, people and issue number, and creates the item without notifications.
+	Import *itemImportRequest `json:"import"`
+}
+
+type itemImportRequest struct {
+	CreatedAt           *time.Time `json:"created_at"`
+	UpdatedAt           *time.Time `json:"updated_at"`
+	ReporterID          *int       `json:"reporter_id"`
+	CreatorID           *int       `json:"creator_id"`
+	WorkspaceItemNumber *int       `json:"workspace_item_number"`
 }
 
 type itemPatchRequest struct {
@@ -127,7 +138,7 @@ type roadmapHierarchyDatesRequest struct {
 	RootIDs []int `json:"root_ids"`
 }
 
-func registerItemRoutes(builder *routeBuilder, app *services.ItemApplicationService, detail *services.ItemDetailApplicationService, lifecycle *services.ItemLifecycleService, rollupAccess resourceAccess, rollup storyPointRollupReader, requestTimeout time.Duration) {
+func registerItemRoutes(builder *routeBuilder, admins systemAdministrator, app *services.ItemApplicationService, detail *services.ItemDetailApplicationService, lifecycle *services.ItemLifecycleService, rollupAccess resourceAccess, rollup storyPointRollupReader, requestTimeout time.Duration) {
 	collection := "/items"
 	builder.Page("/items/search", AuthAuthenticated, []string{"items:read"}, searchItems(app, requestTimeout))
 	builder.PageMetadata(collection, AuthAuthenticated, []string{"items:read"}, func(r *http.Request) ([]models.Item, Pagination, int, itemListMeta, error) {
@@ -149,7 +160,19 @@ func registerItemRoutes(builder *routeBuilder, app *services.ItemApplicationServ
 		if err != nil {
 			return nil, err
 		}
+		var importInput *services.ItemImportInput
+		if input.Import != nil {
+			if err := requireImportAdmin(admins, user.ID); err != nil {
+				return nil, err
+			}
+			importInput = &services.ItemImportInput{
+				CreatedAt: input.Import.CreatedAt, UpdatedAt: input.Import.UpdatedAt,
+				ReporterID: input.Import.ReporterID, CreatorID: input.Import.CreatorID,
+				WorkspaceItemNumber: input.Import.WorkspaceItemNumber,
+			}
+		}
 		result, err := app.Create(r.Context(), auditActor(r, user), services.ItemCreateInput{
+			Import:      importInput,
 			WorkspaceID: input.WorkspaceID, Title: input.Title, Description: input.Description,
 			StatusID: input.StatusID, PriorityID: input.PriorityID, ItemTypeID: input.ItemTypeID,
 			DueDate: input.DueDate, StartDate: input.StartDate, EndDate: input.EndDate,
@@ -1041,6 +1064,20 @@ func optionalItemQueryID(r *http.Request, field string) (int, error) {
 	return value, nil
 }
 
+// requireImportAdmin gates the migration-only "import" blocks of item and comment creation:
+// they keep the source system's dates, people and numbers and announce nothing, so only a
+// system administrator may use them.
+func requireImportAdmin(admins systemAdministrator, userID int) error {
+	allowed, err := admins.IsSystemAdmin(userID)
+	if err != nil {
+		return internalError(err)
+	}
+	if !allowed {
+		return newError(http.StatusForbidden, "insufficient_permission", "System administrator permission is required for import")
+	}
+	return nil
+}
+
 func itemError(err error) error {
 	if err == nil {
 		return nil
@@ -1056,6 +1093,9 @@ func itemError(err error) error {
 	}
 	if errors.Is(err, services.ErrQLQuery) || errors.Is(err, repository.ErrInvalidItemListCursor) {
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
+	}
+	if errors.Is(err, repository.ErrItemNumberTaken) {
+		return newError(http.StatusConflict, "item_number_taken", "That workspace item number is already used")
 	}
 	if errors.Is(err, services.ErrItemConflict) {
 		return newError(http.StatusConflict, "conflict", "Item order changed; refresh and try again")
