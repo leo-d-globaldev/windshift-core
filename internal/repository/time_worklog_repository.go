@@ -172,10 +172,13 @@ type WorklogDetailFilter struct {
 	CustomerID           *int
 	ProjectID            *int
 	ItemID               *int
-	DateFromUnix         *int64
-	DateToExclusiveUnix  *int64
-	Limit                int
-	Offset               int
+	// UserID narrows results to one author. It is ANDed with the ViewerID
+	// scope, so it can never widen what the caller is allowed to read.
+	UserID              *int
+	DateFromUnix        *int64
+	DateToExclusiveUnix *int64
+	Limit               int
+	Offset              int
 }
 
 // WorklogAggregateInput is the slim projection feeding server-side report
@@ -316,6 +319,10 @@ func worklogDetailWhere(filter WorklogDetailFilter) (query string, args []any) {
 		query += " AND w.item_id = ?"
 		args = append(args, *filter.ItemID)
 	}
+	if filter.UserID != nil {
+		query += " AND w.user_id = ?"
+		args = append(args, *filter.UserID)
+	}
 	if filter.DateFromUnix != nil {
 		query += " AND w.end_time > ?"
 		args = append(args, *filter.DateFromUnix)
@@ -428,6 +435,35 @@ func (r *TimeWorklogRepository) Create(in NewWorklog) (int64, error) {
 		return 0, fmt.Errorf("create worklog: %w", err)
 	}
 	return id, nil
+}
+
+// CreateBatch inserts every worklog in a single transaction and returns the new
+// ids in input order. Either all rows are stored or none are.
+func (r *TimeWorklogRepository) CreateBatch(items []NewWorklog) ([]int64, error) {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return nil, fmt.Errorf("begin worklog batch: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	now := time.Now().Unix()
+	ids := make([]int64, 0, len(items))
+	for _, in := range items {
+		var id int64
+		err := tx.QueryRow(`
+		INSERT INTO time_worklogs (project_id, customer_id, user_id, item_id, description, date, start_time, end_time, duration_minutes, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			in.ProjectID, in.CustomerID, in.UserID, in.ItemID, in.Description,
+			in.DateUnix, in.StartTimeUnix, in.EndTimeUnix, in.DurationMinutes, now, now,
+		).Scan(&id)
+		if err != nil {
+			return nil, fmt.Errorf("create worklog batch: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit worklog batch: %w", err)
+	}
+	return ids, nil
 }
 
 // WorklogListFilter narrows ListForUser results. Nil pointer fields disable

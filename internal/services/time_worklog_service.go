@@ -84,6 +84,48 @@ func (s *TimeWorklogService) Create(userID int, input WorklogMutationInput) (*Wo
 	return s.result(int(id), prepared)
 }
 
+// WorklogBatchError identifies the entry that made a batch create fail.
+type WorklogBatchError struct {
+	Index int
+	Err   error
+}
+
+func (e *WorklogBatchError) Error() string {
+	return fmt.Sprintf("entries[%d]: %v", e.Index, e.Err)
+}
+
+func (e *WorklogBatchError) Unwrap() error { return e.Err }
+
+// CreateBatch validates every entry first, then stores them all in one
+// transaction, so a period is logged completely or not at all.
+func (s *TimeWorklogService) CreateBatch(userID int, inputs []WorklogMutationInput) ([]*WorklogMutationResult, error) {
+	rows := make([]repository.NewWorklog, len(inputs))
+	prepared := make([]preparedWorklog, len(inputs))
+	for i, input := range inputs {
+		p, err := s.prepare(userID, input)
+		if err != nil {
+			return nil, &WorklogBatchError{Index: i, Err: err}
+		}
+		prepared[i] = p
+		rows[i] = repository.NewWorklog{
+			ProjectID: input.ProjectID, CustomerID: p.customerID, UserID: userID,
+			ItemID: input.ItemID, Description: p.description, DateUnix: WorklogDateUnix(p.date),
+			StartTimeUnix: p.startUnix, EndTimeUnix: p.endUnix, DurationMinutes: p.durationMinutes,
+		}
+	}
+	ids, err := s.worklogs.CreateBatch(rows)
+	if err != nil {
+		return nil, err
+	}
+	results := make([]*WorklogMutationResult, len(ids))
+	for i, id := range ids {
+		if results[i], err = s.result(int(id), prepared[i]); err != nil {
+			return nil, err
+		}
+	}
+	return results, nil
+}
+
 // Update validates, fully updates, and reloads a worklog.
 func (s *TimeWorklogService) Update(userID, worklogID int, input WorklogMutationInput) (*WorklogMutationResult, error) {
 	prepared, err := s.prepare(userID, input)

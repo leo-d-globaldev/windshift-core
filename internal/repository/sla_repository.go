@@ -160,6 +160,20 @@ func (r *SLARepository) GetCalendar(ctx context.Context, id int) (*models.Workin
 	return &calendar, nil
 }
 
+// GetCalendarByName resolves a calendar by its exact name, preferring the
+// default one when several calendars share it. Returns ErrNotFound when absent.
+func (r *SLARepository) GetCalendarByName(ctx context.Context, name string) (*models.WorkingCalendar, error) {
+	row := r.db.QueryRowContext(ctx, `SELECT `+calendarColumns+` FROM working_calendars WHERE name = ? ORDER BY is_default DESC, id LIMIT 1`, name)
+	calendar, err := scanCalendar(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load calendar by name: %w", err)
+	}
+	return &calendar, nil
+}
+
 // GetCalendarBySourceID resolves a workspace-owned calendar by its import
 // source identity.
 func (r *SLARepository) GetCalendarBySourceID(ctx context.Context, workspaceID int, sourceID string) (*models.WorkingCalendar, error) {

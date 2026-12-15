@@ -399,6 +399,7 @@ type cannedResponseApplication interface {
 
 type worklogApplication interface {
 	Create(int, services.WorklogMutationInput) (*services.WorklogMutationResult, error)
+	CreateBatch(int, []services.WorklogMutationInput) ([]*services.WorklogMutationResult, error)
 	Update(int, int, services.WorklogMutationInput) (*services.WorklogMutationResult, error)
 	Delete(int) error
 	Get(int) (*models.Worklog, error)
@@ -406,6 +407,11 @@ type worklogApplication interface {
 	List(repository.WorklogDetailFilter) ([]models.Worklog, error)
 	ListPage(repository.WorklogDetailFilter) ([]models.Worklog, int, error)
 	Aggregate(ctx context.Context, filter repository.WorklogDetailFilter, timezone string) (*services.WorklogAggregate, error)
+}
+
+// holidayReader supplies public holidays for time tracking.
+type holidayReader interface {
+	Between(ctx context.Context, from, to time.Time) (*services.HolidayResult, error)
 }
 
 type timeAccess interface {
@@ -449,6 +455,7 @@ type commentApplication interface {
 	CountFeedByItemID(int) (int, error)
 	UserCanReadItemAsApprover(context.Context, int, int) (bool, error)
 	Create(services.CreateCommentParams) (*services.CreateCommentResult, error)
+	CreateImported(services.CreateCommentParams) (*services.CreateCommentResult, error)
 	UpdateWithEffects(services.UpdateCommentParams) (*models.Comment, error)
 	DeleteWithEffects(services.DeleteCommentParams) error
 	AttachReactions([]models.Comment) error
@@ -589,6 +596,7 @@ type Deps struct {
 	CannedResponses              cannedResponseApplication
 	PagePublication              *services.KnowledgePublicationService
 	Worklogs                     worklogApplication
+	Holidays                     holidayReader // optional; nil reports no calendar
 	TimeAccess                   timeAccess
 	TimeProjects                 timeProjectApplication
 	Timers                       timerApplication
@@ -875,7 +883,7 @@ func buildRoutes(deps Deps) []route {
 	registerActionRoutes(&builder, deps.Actions)
 	registerTestManagementRoutes(&builder, deps.TestManagement)
 	registerAssetRoutes(&builder, deps.Assets)
-	registerItemRoutes(&builder, deps.ItemApplication, deps.ItemDetail, deps.ItemLifecycle, deps.Access, deps.StoryPointRollup, deps.DBRequestTimeout)
+	registerItemRoutes(&builder, deps.SystemAdmins, deps.ItemApplication, deps.ItemDetail, deps.ItemLifecycle, deps.Access, deps.StoryPointRollup, deps.DBRequestTimeout)
 	registerQueueRoutes(&builder, deps.ItemApplication)
 	registerSupportMetricsRoutes(&builder, deps)
 	registerSLARoutes(&builder, deps)
@@ -1081,6 +1089,9 @@ func applyParameterCorrections(route *Route) {
 		} else {
 			upsertParameter(route, booleanQuery("include_global", "Includes global iterations alongside the workspace's own.", false))
 		}
+	case "GET /time/holidays":
+		upsertParameter(route, dateQuery("from", "First civil date of the range (inclusive)."))
+		upsertParameter(route, dateQuery("to", "Last civil date of the range (inclusive)."))
 	case "GET /time/worklogs":
 		upsertParameter(route, positiveIDQuery("project_id", "Restricts worklogs to one time project."))
 		fallthrough

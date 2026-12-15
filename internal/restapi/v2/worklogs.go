@@ -15,9 +15,11 @@ import (
 
 func registerWorklogRoutes(builder *routeBuilder, deps Deps) {
 	builder.RawResponse[services.WorklogAggregate](http.MethodGet, "/time/worklogs/aggregate", http.StatusOK, "application/json", AuthAuthenticated, []string{"time:read"}, aggregateWorklogs(deps))
+	builder.Read("/time/holidays", AuthAuthenticated, []string{"time:read"}, listHolidays(deps))
 	builder.Page("/time/worklogs", AuthAuthenticated, []string{"time:read"}, listWorklogs(deps))
 	builder.Read("/time/worklogs/{worklog_id}", AuthAuthenticated, []string{"time:read"}, getWorklog(deps))
 	builder.JSON(http.MethodPost, "/time/worklogs", http.StatusCreated, false, AuthAuthenticated, []string{"time:write"}, createWorklog(deps))
+	builder.JSON(http.MethodPost, "/time/worklogs/bulk", http.StatusCreated, false, AuthAuthenticated, []string{"time:write"}, createWorklogsBulk(deps))
 	builder.JSON(http.MethodPatch, "/time/worklogs/{worklog_id}", http.StatusOK, true, AuthAuthenticated, []string{"time:write"}, updateWorklog(deps))
 	builder.Command(http.MethodDelete, "/time/worklogs/{worklog_id}", AuthAuthenticated, []string{"time:delete"}, deleteWorklog(deps))
 	builder.Page("/items/{item_id}/worklogs", AuthAuthenticated, []string{"time:read"}, listItemWorklogs(deps))
@@ -34,6 +36,31 @@ type worklogCreateRequest struct {
 	StartTime       string `json:"start_time"`
 	EndTime         string `json:"end_time"`
 	Timezone        string `json:"timezone"`
+}
+
+// maxWorklogBulkEntries bounds one atomic period booking (one entry per day).
+const maxWorklogBulkEntries = 366
+
+type worklogBulkEntry struct {
+	Date            string  `json:"date"`
+	Duration        string  `json:"duration"`
+	DurationMinutes int     `json:"duration_minutes"`
+	StartTime       string  `json:"start_time"`
+	EndTime         string  `json:"end_time"`
+	Description     *string `json:"description"`
+}
+
+// worklogBulkRequest books several days on one project atomically.
+type worklogBulkRequest struct {
+	ProjectID   int                `json:"project_id"`
+	ItemID      *int               `json:"item_id"`
+	Description string             `json:"description"`
+	Timezone    string             `json:"timezone"`
+	Entries     []worklogBulkEntry `json:"entries"`
+}
+
+type worklogBulkResponse struct {
+	Items []worklogDTO `json:"items"`
 }
 
 type worklogPatchRequest struct {
@@ -191,6 +218,46 @@ func createWorklog(deps Deps) jsonOperation[worklogCreateRequest, worklogDTO] {
 			return worklogDTO{}, worklogError(err)
 		}
 		return worklogFromModel(result.Worklog, result.Warnings), nil
+	}
+}
+
+func createWorklogsBulk(deps Deps) jsonOperation[worklogBulkRequest, worklogBulkResponse] {
+	return func(r *http.Request, input worklogBulkRequest) (worklogBulkResponse, error) {
+		user, err := principal(r)
+		if err != nil {
+			return worklogBulkResponse{}, err
+		}
+		if len(input.Entries) == 0 || len(input.Entries) > maxWorklogBulkEntries {
+			return worklogBulkResponse{}, newError(http.StatusBadRequest, "invalid_request",
+				fmt.Sprintf("entries must contain between 1 and %d items", maxWorklogBulkEntries))
+		}
+		if err := requireWorklogBooking(deps, user.ID, input.ProjectID); err != nil {
+			return worklogBulkResponse{}, err
+		}
+		if err := requireWorklogItem(r, deps, input.ItemID); err != nil {
+			return worklogBulkResponse{}, err
+		}
+		inputs := make([]services.WorklogMutationInput, len(input.Entries))
+		for i, e := range input.Entries {
+			description := input.Description
+			if e.Description != nil {
+				description = *e.Description
+			}
+			inputs[i] = worklogInput(worklogCreateRequest{
+				ProjectID: input.ProjectID, ItemID: input.ItemID, Description: description,
+				Date: e.Date, Duration: e.Duration, DurationMinutes: e.DurationMinutes,
+				StartTime: e.StartTime, EndTime: e.EndTime, Timezone: input.Timezone,
+			}, user.Timezone)
+		}
+		results, err := deps.Worklogs.CreateBatch(user.ID, inputs)
+		if err != nil {
+			return worklogBulkResponse{}, worklogError(err)
+		}
+		out := worklogBulkResponse{Items: make([]worklogDTO, len(results))}
+		for i, res := range results {
+			out.Items[i] = worklogFromModel(res.Worklog, res.Warnings)
+		}
+		return out, nil
 	}
 }
 
@@ -374,6 +441,13 @@ func applyWorklogFilters(r *http.Request, user *models.User, filter *repository.
 		}
 		filter.ProjectID = &id
 	}
+	if raw := r.URL.Query().Get("user_id"); raw != "" {
+		id, err := strconv.Atoi(raw)
+		if err != nil || id <= 0 {
+			return newError(http.StatusBadRequest, "invalid_request", "user_id is invalid")
+		}
+		filter.UserID = &id
+	}
 	if raw := r.URL.Query().Get("customer_id"); raw != "" {
 		id, err := strconv.Atoi(raw)
 		if err != nil || id <= 0 {
@@ -554,6 +628,15 @@ func worklogError(err error) error {
 	if err == nil {
 		return nil
 	}
+	var batchErr *services.WorklogBatchError
+	if errors.As(err, &batchErr) {
+		inner := worklogError(batchErr.Err)
+		var apiErr *Error
+		if errors.As(inner, &apiErr) && apiErr.Status < http.StatusInternalServerError {
+			return newError(apiErr.Status, apiErr.Code, fmt.Sprintf("entries[%d]: %s", batchErr.Index, apiErr.Message))
+		}
+		return inner
+	}
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
 		return newError(http.StatusNotFound, "not_found", "Worklog was not found")
@@ -565,5 +648,43 @@ func worklogError(err error) error {
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	default:
 		return internalError(err)
+	}
+}
+
+// listHolidays returns the public holidays that time tracking should treat as
+// non-working days. Any authenticated caller may read them; a missing calendar
+// yields calendar_found=false rather than an error.
+func listHolidays(deps Deps) readOperation[services.HolidayResult] {
+	return func(r *http.Request) (services.HolidayResult, error) {
+		if _, err := principal(r); err != nil {
+			return services.HolidayResult{}, err
+		}
+		fromRaw, toRaw := r.URL.Query().Get("from"), r.URL.Query().Get("to")
+		if fromRaw == "" || toRaw == "" {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request", "from and to (YYYY-MM-DD) are required")
+		}
+		from, err := time.Parse(time.DateOnly, fromRaw)
+		if err != nil {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request", "from must use YYYY-MM-DD")
+		}
+		to, err := time.Parse(time.DateOnly, toRaw)
+		if err != nil {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request", "to must use YYYY-MM-DD")
+		}
+		if to.Before(from) {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request", "to must not be before from")
+		}
+		if int(to.Sub(from).Hours()/24) > maxWorklogReportRangeDays {
+			return services.HolidayResult{}, newError(http.StatusBadRequest, "invalid_request",
+				fmt.Sprintf("range exceeds %d days; split the request into smaller ranges", maxWorklogReportRangeDays))
+		}
+		if deps.Holidays == nil {
+			return services.HolidayResult{Holidays: []services.PublicHoliday{}}, nil
+		}
+		result, err := deps.Holidays.Between(r.Context(), from, to)
+		if err != nil {
+			return services.HolidayResult{}, internalError(err)
+		}
+		return *result, nil
 	}
 }

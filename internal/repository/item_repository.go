@@ -958,6 +958,35 @@ func (r *ItemRepository) GetNextWorkspaceItemNumber(tx database.Tx, workspaceID 
 	return int(maxNumber + 1), nil
 }
 
+// ErrItemNumberTaken is returned when a pinned workspace item number is not free.
+var ErrItemNumberTaken = errors.New("workspace item number is already used")
+
+// ReserveWorkspaceItemNumber checks, under the same per-workspace lock as
+// GetNextWorkspaceItemNumber, that number is positive and free in items and in
+// item_key_reservations. It writes nothing: the caller inserts the item with it.
+func (r *ItemRepository) ReserveWorkspaceItemNumber(tx database.Tx, workspaceID, number int) error {
+	if number < 1 {
+		return fmt.Errorf("workspace item number must be positive")
+	}
+	if r.db.GetDriverName() == "postgres" {
+		if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(?, ?)`, itemNumberAdvisoryLockClass, workspaceID); err != nil {
+			return fmt.Errorf("failed to acquire item-number lock: %w", err)
+		}
+	}
+	var n int
+	if err := tx.QueryRow(
+		`SELECT (SELECT COUNT(*) FROM items WHERE workspace_id = ? AND workspace_item_number = ?)
+		      + (SELECT COUNT(*) FROM item_key_reservations WHERE workspace_id = ? AND workspace_item_number = ?)`,
+		workspaceID, number, workspaceID, number,
+	).Scan(&n); err != nil {
+		return fmt.Errorf("failed to check item number: %w", err)
+	}
+	if n > 0 {
+		return ErrItemNumberTaken
+	}
+	return nil
+}
+
 // Create inserts an item in a caller-owned transaction. It is the single
 // items-row insert: every creation path (services.CreateItem, workspace clone,
 // and the CreateWithRetry wrapper) goes through it, so all callers write the

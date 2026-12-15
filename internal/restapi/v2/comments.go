@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"windshift/internal/itemevents"
 	"windshift/internal/markdown"
 	"windshift/internal/models"
 	"windshift/internal/repository"
@@ -41,6 +42,15 @@ type commentCursor struct {
 type commentCreateRequest struct {
 	Content   string `json:"content"`
 	IsPrivate bool   `json:"is_private"`
+	// Import is for migrations only and needs a system administrator: the comment keeps the
+	// source author and dates, and nobody is notified.
+	Import *commentImportRequest `json:"import"`
+}
+
+type commentImportRequest struct {
+	AuthorID  int        `json:"author_id"`
+	CreatedAt *time.Time `json:"created_at"`
+	UpdatedAt *time.Time `json:"updated_at"`
 }
 
 const maxCommentBatchItems = 500
@@ -237,9 +247,27 @@ func createComment(deps Deps) jsonOperation[commentCreateRequest, models.Comment
 		if err := requireCommentPermission(deps, user.ID, item.WorkspaceID, models.PermissionItemComment); err != nil {
 			return models.Comment{}, err
 		}
-		result, err := deps.Comments.Create(services.CreateCommentParams{ItemID: item.ID, AuthorID: user.ID, Content: input.Content, IsPrivate: input.IsPrivate, ActorUserID: user.ID})
-		if err != nil {
-			return models.Comment{}, commentError(err)
+		var result *services.CreateCommentResult
+		if imp := input.Import; imp != nil {
+			if err := requireImportAdmin(deps.SystemAdmins, user.ID); err != nil {
+				return models.Comment{}, err
+			}
+			if imp.AuthorID < 1 {
+				return models.Comment{}, newError(http.StatusBadRequest, "invalid_request", "import.author_id is required")
+			}
+			result, err = deps.Comments.CreateImported(services.CreateCommentParams{
+				ItemID: item.ID, AuthorID: imp.AuthorID, Content: input.Content, IsPrivate: input.IsPrivate, ActorUserID: user.ID,
+				CreatedAt: imp.CreatedAt, UpdatedAt: imp.UpdatedAt,
+				SuppressNotifications: true, SuppressActionEvents: true, EventMetadata: itemevents.Import("api-import"),
+			})
+			if err != nil {
+				return models.Comment{}, commentError(err)
+			}
+		} else {
+			result, err = deps.Comments.Create(services.CreateCommentParams{ItemID: item.ID, AuthorID: user.ID, Content: input.Content, IsPrivate: input.IsPrivate, ActorUserID: user.ID})
+			if err != nil {
+				return models.Comment{}, commentError(err)
+			}
 		}
 		comment, err := deps.Comments.Get(int(result.CommentID))
 		if err != nil {

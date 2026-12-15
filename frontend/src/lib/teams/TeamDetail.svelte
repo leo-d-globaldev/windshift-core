@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import IconPhoneCheck from '@tabler/icons-svelte-runes/icons/phone-check';
+  import IconSitemap from '@tabler/icons-svelte-runes/icons/sitemap';
   import IconUsersGroup from '@tabler/icons-svelte-runes/icons/users-group';
   import IconUsers from '@tabler/icons-svelte-runes/icons/users';
   import IconStack2 from '@tabler/icons-svelte-runes/icons/stack-2';
@@ -97,7 +97,7 @@
     <AlertBox message={error} />
   {:else if team}
     <PageHeader
-      icon={IconPhoneCheck}
+      icon={IconSitemap}
       title={team.name}
       subtitle={team.description || t('teams.noDescription')}
     />

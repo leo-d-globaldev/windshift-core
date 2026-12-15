@@ -5,7 +5,7 @@ import IconFlag from '@tabler/icons-svelte-runes/icons/flag';
 import IconFolderSearch from '@tabler/icons-svelte-runes/icons/folder-search';
 import IconMessage2Plus from '@tabler/icons-svelte-runes/icons/message-2-plus';
 import IconPackage from '@tabler/icons-svelte-runes/icons/package';
-import IconPhoneCheck from '@tabler/icons-svelte-runes/icons/phone-check';
+import IconSitemap from '@tabler/icons-svelte-runes/icons/sitemap';
 import IconSettings from '@tabler/icons-svelte-runes/icons/settings';
 import IconUsers from '@tabler/icons-svelte-runes/icons/users';
 
@@ -83,7 +83,7 @@ export const mainNavItems = [
   },
   {
     id: 'teams',
-    icon: IconPhoneCheck,
+    icon: IconSitemap,
     labelKey: 'nav.teams',
     href: '/teams',
     activeViews: ['teams-list', 'team-detail'],

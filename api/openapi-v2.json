@@ -30107,6 +30107,51 @@
         ],
         "type": "object"
       },
+      "GetTimeHolidaysResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "calendar_found": {
+                "description": "The calendar found value.",
+                "type": "boolean"
+              },
+              "holidays": {
+                "description": "The holidays value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": {
+                      "description": "The date value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "calendar_found",
+              "holidays"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetTimeProjectCategoriesCategoryIdResult": {
         "additionalProperties": false,
         "properties": {
@@ -76817,6 +76862,33 @@
             "description": "The content value.",
             "type": "string"
           },
+          "import": {
+            "additionalProperties": false,
+            "description": "The import value.",
+            "nullable": true,
+            "properties": {
+              "author_id": {
+                "description": "The author id value.",
+                "type": "integer"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "author_id"
+            ],
+            "type": "object"
+          },
           "is_private": {
             "description": "The is private value.",
             "type": "boolean"
@@ -81350,6 +81422,41 @@
             "description": "The estimate minutes value.",
             "nullable": true,
             "type": "integer"
+          },
+          "import": {
+            "additionalProperties": false,
+            "description": "The import value.",
+            "nullable": true,
+            "properties": {
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "creator_id": {
+                "description": "The creator id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "reporter_id": {
+                "description": "The reporter id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "workspace_item_number": {
+                "description": "The workspace item number value.",
+                "nullable": true,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           },
           "inherit_project": {
             "description": "The inherit project value.",
@@ -87506,6 +87613,223 @@
               "start_time_utc",
               "user_id",
               "workspace_id"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PostTimeWorklogsBulkPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "The description value.",
+            "type": "string"
+          },
+          "entries": {
+            "description": "The entries value.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "description": "The date value.",
+                  "type": "string"
+                },
+                "description": {
+                  "description": "The description value.",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "duration": {
+                  "description": "The duration value.",
+                  "type": "string"
+                },
+                "duration_minutes": {
+                  "description": "The duration minutes value.",
+                  "type": "integer"
+                },
+                "end_time": {
+                  "description": "The end time value.",
+                  "type": "string"
+                },
+                "start_time": {
+                  "description": "The start time value.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "date",
+                "duration",
+                "duration_minutes",
+                "end_time",
+                "start_time"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "item_id": {
+            "description": "The item id value.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "project_id": {
+            "description": "The project id value.",
+            "type": "integer"
+          },
+          "timezone": {
+            "description": "The timezone value.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "entries",
+          "project_id",
+          "timezone"
+        ],
+        "type": "object"
+      },
+      "PostTimeWorklogsBulkResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "description": "The items value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "created_at": {
+                      "description": "The created at value.",
+                      "type": "integer"
+                    },
+                    "customer_builtin_key": {
+                      "description": "The customer builtin key value.",
+                      "type": "string"
+                    },
+                    "customer_id": {
+                      "description": "The customer id value.",
+                      "type": "integer"
+                    },
+                    "customer_name": {
+                      "description": "The customer name value.",
+                      "type": "string"
+                    },
+                    "date": {
+                      "description": "The date value.",
+                      "type": "integer"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "duration_minutes": {
+                      "description": "The duration minutes value.",
+                      "type": "integer"
+                    },
+                    "end_time": {
+                      "description": "The end time value.",
+                      "type": "integer"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "item_id": {
+                      "description": "The item id value.",
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "item_title": {
+                      "description": "The item title value.",
+                      "type": "string"
+                    },
+                    "project_id": {
+                      "description": "The project id value.",
+                      "type": "integer"
+                    },
+                    "project_max_hours": {
+                      "description": "The project max hours value.",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "project_name": {
+                      "description": "The project name value.",
+                      "type": "string"
+                    },
+                    "project_total_hours": {
+                      "description": "The project total hours value.",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "start_time": {
+                      "description": "The start time value.",
+                      "type": "integer"
+                    },
+                    "updated_at": {
+                      "description": "The updated at value.",
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "description": "The user id value.",
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "user_name": {
+                      "description": "The user name value.",
+                      "type": "string"
+                    },
+                    "warnings": {
+                      "description": "The warnings value.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "workspace_id": {
+                      "description": "The workspace id value.",
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "workspace_item_number": {
+                      "description": "The workspace item number value.",
+                      "type": "integer"
+                    },
+                    "workspace_key": {
+                      "description": "The workspace key value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "created_at",
+                    "customer_id",
+                    "customer_name",
+                    "date",
+                    "description",
+                    "duration_minutes",
+                    "end_time",
+                    "id",
+                    "item_title",
+                    "project_id",
+                    "project_name",
+                    "start_time",
+                    "updated_at",
+                    "user_name",
+                    "workspace_item_number",
+                    "workspace_key"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
             ],
             "type": "object"
           }
@@ -116304,6 +116628,70 @@
         ]
       }
     },
+    "/time/holidays": {
+      "get": {
+        "description": "List public holidays. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "operationId": "getTimeHolidays",
+        "parameters": [
+          {
+            "description": "First civil date of the range (inclusive).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last civil date of the range (inclusive).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetTimeHolidaysResult"
+                }
+              }
+            },
+            "description": "List public holidays response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List public holidays",
+        "tags": [
+          "Time tracking"
+        ],
+        "x-required-scopes": [
+          "time:read"
+        ]
+      }
+    },
     "/time/project-categories": {
       "get": {
         "description": "List time project categories. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -117846,6 +118234,68 @@
         ],
         "x-required-scopes": [
           "time:read"
+        ]
+      }
+    },
+    "/time/worklogs/bulk": {
+      "post": {
+        "description": "Create worklogs in bulk. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "operationId": "postTimeWorklogsBulk",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostTimeWorklogsBulkPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostTimeWorklogsBulkResult"
+                }
+              }
+            },
+            "description": "Create worklogs in bulk response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create worklogs in bulk",
+        "tags": [
+          "Time tracking"
+        ],
+        "x-required-scopes": [
+          "time:write"
         ]
       }
     },
