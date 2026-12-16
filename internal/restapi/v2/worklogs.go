@@ -36,6 +36,27 @@ type worklogCreateRequest struct {
 	StartTime       string `json:"start_time"`
 	EndTime         string `json:"end_time"`
 	Timezone        string `json:"timezone"`
+	// Import is the admin-only backfill of a worklog from another system (see worklogImportRequest).
+	Import *worklogImportRequest `json:"import"`
+}
+
+// worklogImportRequest books a worklog for another user with the source system's timestamps and an entry of up to
+// seven days. System administrators only; the caller's own booking rights are not checked and nothing is announced.
+type worklogImportRequest struct {
+	UserID    *int       `json:"user_id"`
+	CreatedAt *time.Time `json:"created_at"`
+	UpdatedAt *time.Time `json:"updated_at"`
+}
+
+func (i *worklogImportRequest) service() services.WorklogImportInput {
+	out := services.WorklogImportInput{UserID: i.UserID}
+	if i.CreatedAt != nil {
+		out.CreatedAt = i.CreatedAt.Unix()
+	}
+	if i.UpdatedAt != nil {
+		out.UpdatedAt = i.UpdatedAt.Unix()
+	}
+	return out
 }
 
 // maxWorklogBulkEntries bounds one atomic period booking (one entry per day).
@@ -73,6 +94,8 @@ type worklogPatchRequest struct {
 	StartTime       Optional[string] `json:"start_time"`
 	EndTime         Optional[string] `json:"end_time"`
 	Timezone        Optional[string] `json:"timezone"`
+	// Import (admin only) keeps updated_at from the source system and lifts the one-day cap; user_id cannot change.
+	Import *worklogImportRequest `json:"import"`
 }
 
 type worklogDTO struct {
@@ -207,6 +230,22 @@ func createWorklog(deps Deps) jsonOperation[worklogCreateRequest, worklogDTO] {
 		if err != nil {
 			return worklogDTO{}, err
 		}
+		if input.Import != nil {
+			if err := requireImportAdmin(deps.SystemAdmins, user.ID); err != nil {
+				return worklogDTO{}, err
+			}
+			if input.ProjectID <= 0 {
+				return worklogDTO{}, newError(http.StatusBadRequest, "invalid_request", "project_id is required")
+			}
+			if err := requireWorklogItem(r, deps, input.ItemID); err != nil {
+				return worklogDTO{}, err
+			}
+			result, err := deps.Worklogs.CreateImported(input.Import.service(), worklogInput(input, user.Timezone))
+			if err != nil {
+				return worklogDTO{}, worklogError(err)
+			}
+			return worklogFromModel(result.Worklog, result.Warnings), nil
+		}
 		if err := requireWorklogBooking(deps, user.ID, input.ProjectID); err != nil {
 			return worklogDTO{}, err
 		}
@@ -266,9 +305,36 @@ func updateWorklog(deps Deps) jsonOperation[worklogPatchRequest, worklogDTO] {
 		if worklogPatchHasInvalidNull(patch) {
 			return worklogDTO{}, newError(http.StatusBadRequest, "invalid_request", "Only item_id may be null")
 		}
+		if patch.Import != nil { // the admin gate first: a non-admin must not learn which worklog ids exist
+			caller, err := principal(r)
+			if err != nil {
+				return worklogDTO{}, err
+			}
+			if err := requireImportAdmin(deps.SystemAdmins, caller.ID); err != nil {
+				return worklogDTO{}, err
+			}
+		}
 		user, current, err := requireWorklog(r, deps)
 		if err != nil {
 			return worklogDTO{}, err
+		}
+		if patch.Import != nil {
+			if patch.Import.UserID != nil || patch.Import.CreatedAt != nil {
+				return worklogDTO{}, newError(http.StatusBadRequest, "invalid_request", "import.user_id and import.created_at cannot be changed on update")
+			}
+			input := mergeWorklogPatch(current, patch, user.Timezone)
+			if err := requireWorklogItem(r, deps, input.ItemID); err != nil {
+				return worklogDTO{}, err
+			}
+			var updatedAt int64
+			if patch.Import.UpdatedAt != nil {
+				updatedAt = patch.Import.UpdatedAt.Unix()
+			}
+			result, err := deps.Worklogs.UpdateImported(current.ID, updatedAt, input)
+			if err != nil {
+				return worklogDTO{}, worklogError(err)
+			}
+			return worklogFromModel(result.Worklog, result.Warnings), nil
 		}
 		allowed, err := deps.TimeAccess.CanEditWorklog(user.ID, current.ID)
 		if err != nil {
@@ -644,6 +710,7 @@ func worklogError(err error) error {
 		return newError(http.StatusNotFound, "not_found", "Time project was not found")
 	case errors.Is(err, services.ErrWorklogProjectInactive),
 		errors.Is(err, services.ErrWorklogCustomerMissing),
+		errors.Is(err, services.ErrWorklogImportUserNotFound),
 		errors.Is(err, services.ErrWorklogInvalidInput):
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	default:

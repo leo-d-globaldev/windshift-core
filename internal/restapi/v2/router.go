@@ -401,6 +401,8 @@ type worklogApplication interface {
 	Create(int, services.WorklogMutationInput) (*services.WorklogMutationResult, error)
 	CreateBatch(int, []services.WorklogMutationInput) ([]*services.WorklogMutationResult, error)
 	Update(int, int, services.WorklogMutationInput) (*services.WorklogMutationResult, error)
+	CreateImported(services.WorklogImportInput, services.WorklogMutationInput) (*services.WorklogMutationResult, error)
+	UpdateImported(int, int64, services.WorklogMutationInput) (*services.WorklogMutationResult, error)
 	Delete(int) error
 	Get(int) (*models.Worklog, error)
 	ListMine(repository.WorklogListFilter) ([]models.Worklog, int, error)

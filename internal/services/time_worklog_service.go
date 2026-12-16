@@ -40,6 +40,8 @@ type WorklogMutationInput struct {
 	StoredStartUnix int64
 	StoredEndUnix   int64
 	PreserveStored  bool
+	// MaxDurationMinutes is the longest single entry; 0 = MaxWorklogDurationMinutes. Only the admin import path raises it.
+	MaxDurationMinutes int
 }
 
 // WorklogMutationResult contains the canonical row and normalized clock data.
@@ -82,6 +84,82 @@ func (s *TimeWorklogService) Create(userID int, input WorklogMutationInput) (*Wo
 		return nil, err
 	}
 	return s.result(int(id), prepared)
+}
+
+// WorklogImportInput is the admin-only backfill of a worklog from another system: it books for the given user
+// (or none), keeps the source timestamps, skips the booking-permission check of the caller, and accepts an
+// entry of up to MaxImportedWorklogDurationMinutes. Nothing is announced.
+type WorklogImportInput struct {
+	UserID    *int
+	CreatedAt int64 // 0 = now
+	UpdatedAt int64 // 0 = CreatedAt
+}
+
+// ErrWorklogImportUserNotFound is returned when the import names a user that does not exist.
+var ErrWorklogImportUserNotFound = errors.New("import user not found")
+
+// CreateImported validates and stores a worklog for imp.UserID with the source timestamps.
+func (s *TimeWorklogService) CreateImported(imp WorklogImportInput, input WorklogMutationInput) (*WorklogMutationResult, error) {
+	uid := 0
+	if imp.UserID != nil {
+		uid = *imp.UserID
+		var one int
+		if err := s.db.QueryRow(`SELECT 1 FROM users WHERE id = ?`, uid).Scan(&one); err != nil {
+			return nil, ErrWorklogImportUserNotFound
+		}
+	}
+	if input.Timezone == "" && input.UserTimezone == "" && uid == 0 {
+		input.Timezone = "UTC"
+	}
+	input.MaxDurationMinutes = MaxImportedWorklogDurationMinutes
+	prepared, err := s.prepare(uid, input)
+	if err != nil {
+		return nil, err
+	}
+	created := imp.CreatedAt
+	if created == 0 {
+		created = time.Now().Unix()
+	}
+	updated := imp.UpdatedAt
+	if updated == 0 {
+		updated = created
+	}
+	itemID := 0
+	if input.ItemID != nil {
+		itemID = *input.ItemID
+	}
+	id, err := s.worklogs.CreateImported(repository.ImportedWorklog{
+		ProjectID: input.ProjectID, CustomerID: prepared.customerID, UserID: imp.UserID, ItemID: itemID,
+		Description: prepared.description, DateUnix: WorklogDateUnix(prepared.date),
+		StartTimeUnix: prepared.startUnix, EndTimeUnix: prepared.endUnix, DurationMinutes: prepared.durationMinutes,
+		CreatedAtUnix: created, UpdatedAtUnix: updated,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.result(int(id), prepared)
+}
+
+// UpdateImported is Update for the admin import path: the owner is unchanged and updated_at is set from the
+// source system (0 = now).
+func (s *TimeWorklogService) UpdateImported(worklogID int, updatedAt int64, input WorklogMutationInput) (*WorklogMutationResult, error) {
+	if input.Timezone == "" && input.UserTimezone == "" {
+		input.Timezone = "UTC"
+	}
+	input.MaxDurationMinutes = MaxImportedWorklogDurationMinutes
+	prepared, err := s.prepare(0, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.worklogs.Update(repository.UpdateWorklog{
+		ID: worklogID, ProjectID: input.ProjectID, CustomerID: int(prepared.customerID),
+		ItemID: input.ItemID, Description: prepared.description, DateUnix: WorklogDateUnix(prepared.date),
+		StartTimeUnix: prepared.startUnix, EndTimeUnix: prepared.endUnix, DurationMinutes: prepared.durationMinutes,
+		UpdatedAtUnix: updatedAt,
+	}); err != nil {
+		return nil, err
+	}
+	return s.result(worklogID, prepared)
 }
 
 // WorklogBatchError identifies the entry that made a batch create fail.
@@ -377,11 +455,15 @@ func (s *TimeWorklogService) prepare(userID int, input WorklogMutationInput) (pr
 	if err != nil {
 		return preparedWorklog{}, worklogInputError{err}
 	}
+	maxMinutes := input.MaxDurationMinutes
+	if maxMinutes == 0 {
+		maxMinutes = MaxWorklogDurationMinutes
+	}
 	durationMinutes := input.DurationMinutes
 	startUnix := input.StoredStartUnix
 	endUnix := input.StoredEndUnix
 	if input.PreserveStored {
-		if _, err := ValidateWorklogDurationMinutes(durationMinutes); err != nil {
+		if _, err := validateWorklogDurationMinutes(durationMinutes, maxMinutes); err != nil {
 			return preparedWorklog{}, worklogInputError{err}
 		}
 		if startUnix <= 0 || endUnix <= startUnix {
@@ -396,10 +478,10 @@ func (s *TimeWorklogService) prepare(userID int, input WorklogMutationInput) (pr
 		if endTime == "" && endUnix > 0 {
 			endTime = time.Unix(endUnix, 0).In(location).Format("15:04")
 		}
-		durationMinutes, startUnix, endUnix, err = ParseWorklogTimes(date, WorklogTimeInput{
+		durationMinutes, startUnix, endUnix, err = ParseWorklogTimesMax(date, WorklogTimeInput{
 			Duration: input.Duration, DurationMinutes: input.DurationMinutes,
 			StartTime: startTime, EndTime: endTime,
-		})
+		}, maxMinutes)
 		if err != nil {
 			return preparedWorklog{}, worklogInputError{err}
 		}

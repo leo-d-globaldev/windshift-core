@@ -365,7 +365,7 @@ type ImportedWorklog struct {
 	ProjectID       int
 	CustomerID      int64
 	UserID          *int
-	ItemID          int
+	ItemID          int // 0 = no item (stored as NULL)
 	Description     string
 	DateUnix        int64
 	StartTimeUnix   int64
@@ -378,12 +378,16 @@ type ImportedWorklog struct {
 // CreateImported inserts a worklog with source-system timestamps.
 func (r *TimeWorklogRepository) CreateImported(in ImportedWorklog) (int64, error) {
 	var id int64
+	var itemID *int
+	if in.ItemID > 0 {
+		itemID = &in.ItemID
+	}
 	err := r.db.QueryRow(`
 		INSERT INTO time_worklogs
 			(project_id, customer_id, user_id, item_id, description, date,
 			 start_time, end_time, duration_minutes, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-	`, in.ProjectID, in.CustomerID, in.UserID, in.ItemID, in.Description,
+	`, in.ProjectID, in.CustomerID, in.UserID, itemID, in.Description,
 		in.DateUnix, in.StartTimeUnix, in.EndTimeUnix, in.DurationMinutes,
 		in.CreatedAtUnix, in.UpdatedAtUnix).Scan(&id)
 	if err != nil {
@@ -403,17 +407,22 @@ type UpdateWorklog struct {
 	StartTimeUnix   int64
 	EndTimeUnix     int64
 	DurationMinutes int
+	UpdatedAtUnix   int64 // 0 = now; an import keeps the source system's value
 }
 
-// Update replaces a worklog's editable fields and stamps updated_at.
+// Update replaces a worklog's editable fields and stamps updated_at (now, or UpdatedAtUnix when set).
 func (r *TimeWorklogRepository) Update(in UpdateWorklog) error {
+	updatedAt := in.UpdatedAtUnix
+	if updatedAt == 0 {
+		updatedAt = time.Now().Unix()
+	}
 	_, err := r.db.ExecWrite(`
 		UPDATE time_worklogs
 		SET project_id = ?, customer_id = ?, item_id = ?, description = ?, date = ?,
 		    start_time = ?, end_time = ?, duration_minutes = ?, updated_at = ?
 		WHERE id = ?
 	`, in.ProjectID, in.CustomerID, in.ItemID, in.Description, in.DateUnix,
-		in.StartTimeUnix, in.EndTimeUnix, in.DurationMinutes, time.Now().Unix(), in.ID)
+		in.StartTimeUnix, in.EndTimeUnix, in.DurationMinutes, updatedAt, in.ID)
 	if err != nil {
 		return fmt.Errorf("update worklog: %w", err)
 	}

@@ -15,6 +15,10 @@ import (
 
 const MaxWorklogDurationMinutes = 24 * 60
 
+// MaxImportedWorklogDurationMinutes is the cap of the admin import path: a source system (Jira) may hold one
+// entry of several days, and a migration keeps entry counts and hours equal.
+const MaxImportedWorklogDurationMinutes = 7 * 24 * 60
+
 var ErrWorklogItemNotFound = errors.New("item not found")
 
 type WorklogTimeInput struct {
@@ -34,6 +38,11 @@ type WorklogTimeInput struct {
 // A single worklog is capped at one day; longer work belongs in separate
 // dated entries.
 func ParseWorklogTimes(date time.Time, input WorklogTimeInput) (durationMinutes int, startUnix, endUnix int64, err error) {
+	return ParseWorklogTimesMax(date, input, MaxWorklogDurationMinutes)
+}
+
+// ParseWorklogTimesMax is ParseWorklogTimes with the longest single entry given in minutes.
+func ParseWorklogTimesMax(date time.Time, input WorklogTimeInput, maxMinutes int) (durationMinutes int, startUnix, endUnix int64, err error) {
 	var duration time.Duration
 	var start, end time.Time
 
@@ -50,7 +59,7 @@ func ParseWorklogTimes(date time.Time, input WorklogTimeInput) (durationMinutes 
 		}
 		duration = end.Sub(start)
 		if suppliedDuration {
-			supplied, err := parseSuppliedDuration(input)
+			supplied, err := parseSuppliedDuration(input, maxMinutes)
 			if err != nil {
 				return 0, 0, 0, err
 			}
@@ -63,7 +72,7 @@ func ParseWorklogTimes(date time.Time, input WorklogTimeInput) (durationMinutes 
 		if err != nil {
 			return 0, 0, 0, fmt.Errorf("invalid start_time: %w", err)
 		}
-		duration, err = parseSuppliedDuration(input)
+		duration, err = parseSuppliedDuration(input, maxMinutes)
 		if err != nil {
 			return 0, 0, 0, err
 		}
@@ -71,7 +80,7 @@ func ParseWorklogTimes(date time.Time, input WorklogTimeInput) (durationMinutes 
 	case input.StartTime != "" || input.EndTime != "":
 		return 0, 0, 0, fmt.Errorf("provide both start_time and end_time")
 	default:
-		duration, err = parseSuppliedDuration(input)
+		duration, err = parseSuppliedDuration(input, maxMinutes)
 		if err != nil {
 			return 0, 0, 0, err
 		}
@@ -83,8 +92,8 @@ func ParseWorklogTimes(date time.Time, input WorklogTimeInput) (durationMinutes 
 	if durationMinutes <= 0 {
 		return 0, 0, 0, fmt.Errorf("duration must be positive")
 	}
-	if duration > time.Duration(MaxWorklogDurationMinutes)*time.Minute {
-		return 0, 0, 0, fmt.Errorf("duration must not exceed %d minutes", MaxWorklogDurationMinutes)
+	if duration > time.Duration(maxMinutes)*time.Minute {
+		return 0, 0, 0, fmt.Errorf("duration must not exceed %d minutes", maxMinutes)
 	}
 	if !end.After(start) {
 		return 0, 0, 0, fmt.Errorf("end_time must be after start_time")
@@ -95,7 +104,7 @@ func ParseWorklogTimes(date time.Time, input WorklogTimeInput) (durationMinutes 
 
 // parseSuppliedDuration reads whichever duration field the caller sent,
 // applying the shared positive and one-day limits.
-func parseSuppliedDuration(input WorklogTimeInput) (time.Duration, error) {
+func parseSuppliedDuration(input WorklogTimeInput, maxMinutes int) (time.Duration, error) {
 	if input.Duration != "" {
 		parsed, err := utils.ParseDuration(input.Duration)
 		if err != nil {
@@ -103,7 +112,7 @@ func parseSuppliedDuration(input WorklogTimeInput) (time.Duration, error) {
 		}
 		return parsed, nil
 	}
-	return ValidateWorklogDurationMinutes(input.DurationMinutes)
+	return validateWorklogDurationMinutes(input.DurationMinutes, maxMinutes)
 }
 
 // resolveWorklogEndClock resolves the end clock on the selected day; a value
@@ -121,11 +130,15 @@ func resolveWorklogEndClock(date time.Time, clock string, start time.Time) (time
 }
 
 func ValidateWorklogDurationMinutes(minutes int) (time.Duration, error) {
+	return validateWorklogDurationMinutes(minutes, MaxWorklogDurationMinutes)
+}
+
+func validateWorklogDurationMinutes(minutes, maxMinutes int) (time.Duration, error) {
 	if minutes <= 0 {
 		return 0, fmt.Errorf("duration must be positive")
 	}
-	if minutes > MaxWorklogDurationMinutes {
-		return 0, fmt.Errorf("duration must not exceed %d minutes", MaxWorklogDurationMinutes)
+	if minutes > maxMinutes {
+		return 0, fmt.Errorf("duration must not exceed %d minutes", maxMinutes)
 	}
 	return time.Duration(minutes) * time.Minute, nil
 }
