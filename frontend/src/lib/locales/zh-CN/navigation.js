@@ -1,6 +1,7 @@
 export default {
   nav: {
     workspaces: '工作区',
+    more: '更多',
     collections: '集合',
     timeAndProjects: '时间和项目',
     milestones: '里程碑',

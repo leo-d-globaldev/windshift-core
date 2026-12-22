@@ -2,6 +2,7 @@
 export default {
   "nav": {
     "workspaces": "워크스페이스",
+    "more": "더보기",
     "collections": "컬렉션",
     "timeAndProjects": "시간 및 프로젝트",
     "milestones": "마일스톤",

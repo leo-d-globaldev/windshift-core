@@ -24,6 +24,7 @@
   import IconSearch from '@tabler/icons-svelte-runes/icons/search';
   import IconPlus from '@tabler/icons-svelte-runes/icons/plus';
   import IconGridDots from '@tabler/icons-svelte-runes/icons/grid-dots';
+  import IconDots from '@tabler/icons-svelte-runes/icons/dots';
   import IconUserScan from '@tabler/icons-svelte-runes/icons/user-scan';
   import IconFolders from '@tabler/icons-svelte-runes/icons/folders';
   import IconLayoutSidebarLeftExpand from '@tabler/icons-svelte-runes/icons/layout-sidebar-left-expand';
@@ -121,6 +122,24 @@
     mainNavItems.filter(item => !item.permission || $permissionStore[item.permission])
   );
 
+  // Rarely used entries share one "More" menu; the command palette still lists each.
+  const sidebarLinks = $derived(filteredMainNav.filter((item) => !item.grouped));
+  const groupedNav = $derived(filteredMainNav.filter((item) => item.grouped));
+  const moreDropdownItems = $derived(
+    groupedNav.map((item) => ({
+      id: item.id,
+      type: 'regular',
+      testid: `nav-${item.id}`,
+      icon: item.icon,
+      title: t(item.labelKey),
+      href: item.href,
+      class: item.activeViews.includes($currentRoute.view) ? 'menu-item-selected' : '',
+    }))
+  );
+  const isGroupedActive = $derived(
+    groupedNav.some((item) => item.activeViews.includes($currentRoute.view))
+  );
+
   const filteredBottomNav = $derived(
     bottomNavItems.filter(item => !item.permission || $permissionStore[item.permission])
   );
@@ -138,7 +157,7 @@
   }
 
   function closePopoverSurface() {
-    if (activeSurface === 'workspaces' || activeSurface === 'notifications' || activeSurface === 'profile') {
+    if (activeSurface === 'workspaces' || activeSurface === 'more' || activeSurface === 'notifications' || activeSurface === 'profile') {
       onSurfaceChange(null);
     }
   }
@@ -210,7 +229,7 @@
     </Tooltip>
 
     <!-- Main Nav Links -->
-    {#each filteredMainNav as item (item.id)}
+    {#each sidebarLinks as item (item.id)}
       <NavLink
         id="nav-{item.id}"
         icon={item.icon}
@@ -236,6 +255,32 @@
         onclick={closePopoverSurface}
       />
     {/each}
+
+    {#if groupedNav.length > 0}
+      <Tooltip content={t('nav.more')} placement="right" disabled={$uiStore.navExpanded}>
+        <div class="w-full">
+          <DropdownMenu
+            triggerIcon={IconDots}
+            triggerIconClass="w-5 h-5"
+            triggerGap="gap-3"
+            triggerText={$uiStore.navExpanded ? t('nav.more') : ''}
+            triggerLabel={t('nav.more')}
+            triggerClass="w-full h-10 rounded flex items-center {$uiStore.navExpanded
+              ? 'justify-start px-3'
+              : 'justify-center'} cursor-pointer nav-button {isGroupedActive ? 'nav-button-selected' : ''}"
+            triggerTestid="nav-more-trigger"
+            items={moreDropdownItems}
+            maxWidth="max-w-xs"
+            showChevron={false}
+            placement="right-start"
+            iconOnly={!$uiStore.navExpanded}
+            triggerAlignment={$uiStore.navExpanded ? 'start' : 'center'}
+            isOpen={activeSurface === 'more'}
+            onOpenChange={(open) => setPopoverSurface('more', open)}
+          />
+        </div>
+      </Tooltip>
+    {/if}
 
     <!-- Global actions share the same rhythm as navigation, but remain a
          distinct task group instead of a second navigation section. -->

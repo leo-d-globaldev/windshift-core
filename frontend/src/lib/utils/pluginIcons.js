@@ -1,5 +1,6 @@
 import IconBell from '@tabler/icons-svelte-runes/icons/bell';
 import IconClipboardList from '@tabler/icons-svelte-runes/icons/clipboard-list';
+import IconClock from '@tabler/icons-svelte-runes/icons/clock';
 import IconCloudDownload from '@tabler/icons-svelte-runes/icons/cloud-download';
 import IconDatabase from '@tabler/icons-svelte-runes/icons/database';
 import IconEye from '@tabler/icons-svelte-runes/icons/eye';
@@ -40,6 +41,7 @@ const pluginIconMap = {
   shield: IconShield,
   eye: IconEye,
   'clipboard-list': IconClipboardList,
+  clock: IconClock,
 };
 
 /**

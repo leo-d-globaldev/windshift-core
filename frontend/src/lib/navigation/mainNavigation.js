@@ -17,6 +17,7 @@ import IconUsers from '@tabler/icons-svelte-runes/icons/users';
  * @property {string} href
  * @property {string[]} activeViews  Route view names that highlight this item.
  * @property {string} [permission]   Key on permissionStore that must be truthy to show.
+ * @property {boolean} [grouped]     Rarely used: shown in the sidebar's "More" menu.
  */
 
 /** @type {NavItem[]} */
@@ -27,6 +28,7 @@ export const mainNavItems = [
     labelKey: 'nav.collections',
     href: '/collections',
     activeViews: ['collections-list'],
+    grouped: true,
   },
   {
     id: 'time',
@@ -34,6 +36,7 @@ export const mainNavItems = [
     labelKey: 'nav.timeAndProjects',
     href: '/time',
     activeViews: ['time'],
+    grouped: true,
   },
   {
     id: 'milestones',
@@ -41,6 +44,7 @@ export const mainNavItems = [
     labelKey: 'nav.milestones',
     href: '/milestones',
     activeViews: ['milestones', 'milestone-detail'],
+    grouped: true,
   },
   {
     id: 'iterations',
@@ -48,6 +52,7 @@ export const mainNavItems = [
     labelKey: 'nav.iterations',
     href: '/iterations',
     activeViews: ['iterations', 'iteration-detail'],
+    grouped: true,
   },
   {
     id: 'logbook',

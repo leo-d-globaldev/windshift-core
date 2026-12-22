@@ -7,6 +7,7 @@
 export default {
   nav: {
     workspaces: 'مساحات العمل',
+    more: 'المزيد',
     collections: 'المجموعات',
     timeAndProjects: 'الوقت والمشاريع',
     milestones: 'المعالم',

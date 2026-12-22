@@ -202,7 +202,7 @@
 
   function handleSidebarSurfaceChange(surface) {
     if (surface === null) {
-      if (['workspaces', 'notifications', 'profile'].includes(activeSidebarSurface)) {
+      if (['workspaces', 'more', 'notifications', 'profile'].includes(activeSidebarSurface)) {
         activeSidebarSurface = null;
       }
       return;

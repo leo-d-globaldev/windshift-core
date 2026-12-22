@@ -7,6 +7,7 @@
 export default {
   nav: {
     workspaces: 'Espacios de trabajo',
+    more: 'Más',
     collections: 'Colecciones',
     timeAndProjects: 'Tiempo y Proyectos',
     milestones: 'Hitos',
