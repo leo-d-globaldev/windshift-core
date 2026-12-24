@@ -242,7 +242,7 @@
     {/each}
 
     <!-- Plugin pages (`main.nav` extensions), after the built-in entries -->
-    {#each pluginNav as item (item.id)}
+    {#each pluginNav.filter((entry) => !entry.bottom) as item (item.id)}
       <NavLink
         id="nav-{item.id}"
         icon={resolvePluginIcon(item.icon, IconPuzzle)}
@@ -348,6 +348,20 @@
         <IconLayoutSidebarLeftExpand class="w-5 h-5" />
       {/if}
     </button>
+    <!-- Plugin pages placed at the foot (`"group": "bottom"`) -->
+    {#each pluginNav.filter((entry) => entry.bottom) as item (item.id)}
+      <NavLink
+        id="nav-{item.id}"
+        icon={resolvePluginIcon(item.icon, IconPuzzle)}
+        label={item.label}
+        href={item.href}
+        isActive={$currentRoute.view === 'plugin-page' &&
+          $currentRoute.params.plugin === item.pluginName &&
+          $currentRoute.params.extension === item.extensionId}
+        expanded={$uiStore.navExpanded}
+        onclick={closePopoverSurface}
+      />
+    {/each}
     <!-- Bottom Nav Links -->
     {#each filteredBottomNav as item (item.id)}
       <NavLink
