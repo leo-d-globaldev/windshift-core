@@ -32,6 +32,7 @@ type Extension struct {
 	Styles      string `json:"styles,omitempty"` // Optional path to CSS file
 	Group       string `json:"group,omitempty"`  // Grouping for organization (e.g., "Security & Audit")
 	Order       int    `json:"order,omitempty"`  // Display order (higher = later)
+	Badge       string `json:"badge,omitempty"`  // Optional page in assets/ that tells the sidebar a count (main.nav)
 	PluginName  string `json:"pluginName"`       // Name of the plugin this extension belongs to
 }
 

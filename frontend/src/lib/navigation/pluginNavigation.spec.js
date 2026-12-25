@@ -39,6 +39,11 @@ describe('pluginNavItems', () => {
     ]);
   });
 
+  it('has the background page that reports a count, when the manifest names one', () => {
+    const [item] = pluginNavItems({ [PLUGIN_NAV_POINT]: [ext({ badge: 'badge.html' })] });
+    expect(item.badgeSrc).toBe('/api/plugins/tempo-planning/assets/badge.html');
+  });
+
   it('ignores other extension points and missing data', () => {
     expect(pluginNavItems({ 'admin.tab': [ext()] })).toEqual([]);
     expect(pluginNavItems({})).toEqual([]);

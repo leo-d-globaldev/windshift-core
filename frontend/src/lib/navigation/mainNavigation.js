@@ -5,8 +5,8 @@ import IconFlag from '@tabler/icons-svelte-runes/icons/flag';
 import IconFolderSearch from '@tabler/icons-svelte-runes/icons/folder-search';
 import IconMessage2Plus from '@tabler/icons-svelte-runes/icons/message-2-plus';
 import IconPackage from '@tabler/icons-svelte-runes/icons/package';
-import IconSitemap from '@tabler/icons-svelte-runes/icons/sitemap';
 import IconSettings from '@tabler/icons-svelte-runes/icons/settings';
+import IconSitemap from '@tabler/icons-svelte-runes/icons/sitemap';
 import IconUsers from '@tabler/icons-svelte-runes/icons/users';
 
 /**
@@ -77,6 +77,7 @@ export const mainNavItems = [
     href: '/channels',
     activeViews: ['hub', 'hub-inbox', 'channels'],
     permission: 'canAccessPortalHub',
+    grouped: true,
   },
   {
     id: 'organizations',
@@ -85,6 +86,7 @@ export const mainNavItems = [
     href: '/organizations',
     activeViews: ['organizations'],
     permission: 'canAccessCustomers',
+    grouped: true,
   },
   {
     id: 'teams',

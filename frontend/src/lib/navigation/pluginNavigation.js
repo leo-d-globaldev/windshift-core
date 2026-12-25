@@ -10,7 +10,9 @@
  *     "displayMode": "iframe", "component": "index.html", "order": 10 }
  *
  * `order` sorts plugin entries (lower first, then by label). They appear after the
- * built-in entries. With "group": "bottom" the entry sits at the foot of the sidebar,
+ * built-in entries. "badge": "badge.html" names a page without content that the sidebar loads
+ * in the background; it posts { type: 'plugin:badge', extension, count } and the count shows
+ * on the entry (stores/pluginBadges.svelte.js). With "group": "bottom" the entry sits at the foot of the sidebar,
  * above Admin and Notifications, instead. Their visibility and data access are up to the plugin page,
  * which runs as the signed-in user like any admin tab.
  */
@@ -28,6 +30,7 @@ export const PLUGIN_NAV_POINT = 'main.nav';
  * @property {boolean} bottom      At the foot of the sidebar (manifest "group": "bottom").
  * @property {string} href         /plugins/<plugin>/<extension>
  * @property {string} src          URL of the page to load in the iframe.
+ * @property {string} [badgeSrc]   URL of the background page that reports the count on the entry.
  */
 
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
@@ -56,6 +59,7 @@ export function pluginNavItems(extensionsData) {
       bottom: ext.group === 'bottom',
       href: `/plugins/${ext.pluginName}/${ext.id}`,
       src: `/api/plugins/${ext.pluginName}/assets/${ext.component || 'index.html'}`,
+      ...(ext.badge && { badgeSrc: `/api/plugins/${ext.pluginName}/assets/${ext.badge}` }),
       order: Number.isFinite(ext.order) ? ext.order : 0,
     }))
     .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label))
