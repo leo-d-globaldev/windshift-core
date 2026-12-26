@@ -3,23 +3,23 @@
   import DropdownMenu from '../layout/DropdownMenu.svelte';
   import { workspaceMenuItems } from '../navigation/workspaceMenu.js';
   import { currentRoute } from '../router.js';
-  import { workspacesStore } from '../stores/workspaces.svelte.js';
+  import { createWorkspaceDirectorySearch } from '../stores/workspaceDirectorySearch.svelte.js';
   import { t } from '../stores/i18n.svelte.js';
 
   let { workspace = null, onOpen = () => {} } = $props();
-  let search = $state('');
   let open = $state(false);
+  const directory = createWorkspaceDirectorySearch();
   const items = $derived(workspaceMenuItems(
-    $workspacesStore.regularWorkspaces,
-    search,
-    (value) => search = value,
+    directory.rows,
+    directory.query,
+    directory.search,
     t
   ));
 
   $effect(() => {
     $currentRoute.path;
     open = false;
-    search = '';
+    directory.search('');
   });
 </script>
 
