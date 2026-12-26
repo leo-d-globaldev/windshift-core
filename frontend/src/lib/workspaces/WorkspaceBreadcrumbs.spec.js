@@ -118,4 +118,33 @@ describe('WorkspaceBreadcrumbs search', () => {
 
     expect(titles()).toEqual(['Time Off']);
   });
+
+  it('finds a cached workspace by the name the server has now', async () => {
+    serve(250, () => page([workspace(1, 'Time Off')]));
+
+    await openAndType('Time off');
+
+    await waitFor(() => expect(titles()).toEqual(['Time Off']));
+  });
+
+  it('searches the server when the text was typed before the directory arrived', async () => {
+    let answerDirectory = () => {};
+    mocks.getPage.mockImplementation((filters) =>
+      filters.search
+        ? Promise.resolve(page([timeOff]))
+        : new Promise((resolve) => {
+            answerDirectory = () => resolve(page(cached, 250));
+          })
+    );
+    const loading = workspacesStore.load();
+    render(WorkspaceBreadcrumbs);
+    await fireEvent.click(screen.getByTestId('workspace-breadcrumb-picker'));
+    const input = await screen.findByPlaceholderText('nav.searchWorkspaces');
+    await fireEvent.input(input, { target: { value: 'Time off' } });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    answerDirectory();
+    await loading;
+
+    await waitFor(() => expect(titles()).toEqual(['Time Off']));
+  });
 });

@@ -19,8 +19,12 @@ export function createWorkspaceDirectorySearch() {
   const rows = $derived.by(() => {
     const cached = directory.current.regularWorkspaces;
     if (!query.trim() || found.length === 0) return cached;
-    const known = new Set(cached.map((workspace) => workspace.id));
-    return [...cached, ...found.filter((ws) => !ws.is_personal && !known.has(ws.id))];
+    // The server's row wins: the cached one may still have an old name.
+    const byId = new Map(cached.map((workspace) => [workspace.id, workspace]));
+    for (const workspace of found) {
+      if (!workspace.is_personal) byId.set(workspace.id, workspace);
+    }
+    return [...byId.values()];
   });
 
   function search(value) {
@@ -28,11 +32,14 @@ export function createWorkspaceDirectorySearch() {
     clearTimeout(timer);
     const current = ++generation;
     const text = value.trim();
-    if (!text || !directory.current.truncated) {
+    if (!text) {
       found = [];
       return;
     }
     timer = setTimeout(async () => {
+      // Whether the cache is partial is only known once the directory is loaded.
+      await workspacesStore.load();
+      if (current !== generation || !directory.current.truncated) return;
       const result = await workspacesStore.searchWorkspaces(text);
       if (current === generation) found = result.workspaces;
     }, SEARCH_DELAY_MS);
