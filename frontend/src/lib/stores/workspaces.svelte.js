@@ -142,7 +142,7 @@ function createWorkspacesStore() {
 
           const nextWorkspaces = document?.data || [];
           workspaces.set(nextWorkspaces);
-          total.set(document?.pagination?.total ?? nextWorkspaces.length);
+          total.set(document?.pagination?.total_items ?? nextWorkspaces.length);
           // Don't set personalWorkspace here - it's loaded on-demand
           loaded.set(true);
           return nextWorkspaces;
@@ -184,7 +184,7 @@ function createWorkspacesStore() {
           if (generation !== searchGeneration) return { workspaces: [], total: 0 };
           return {
             workspaces: document?.data || [],
-            total: document?.pagination?.total ?? 0,
+            total: document?.pagination?.total_items ?? 0,
           };
         })
         .catch((error) => {

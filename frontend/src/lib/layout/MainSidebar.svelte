@@ -3,6 +3,7 @@
   import { currentRoute, isWorkspaceRoute } from '../router.js';
   import { permissionStore } from '../stores/permissions.svelte.js';
   import { uiStore } from '../stores/ui.svelte.js';
+  import { createWorkspaceDirectorySearch } from '../stores/workspaceDirectorySearch.svelte.js';
   import { workspacesStore } from '../stores/workspaces.svelte.js';
   import { homepageStore } from '../stores/homepageStore.svelte.js';
   import { t } from '../stores/i18n.svelte.js';
@@ -45,25 +46,13 @@
 
   const isTauri = getIsTauri();
 
-  let workspaceSearchQuery = $state('');
-  let searchedWorkspaces = $state(null);
+  const directory = createWorkspaceDirectorySearch();
   let recentWorkspaceIds = $state([]);
-  let workspaceSearchGeneration = 0;
-  let workspaceSearchTimer = null;
-
-  // When the cached directory page is partial, typing extends the matches to
-  // the rest of the directory via the server. Until the first server result
-  // arrives, the local filter over the cached page still applies.
-  const directoryWorkspaces = $derived(
-    workspaceSearchQuery && $workspacesStore.truncated && searchedWorkspaces
-      ? searchedWorkspaces
-      : ($workspacesStore.regularWorkspaces || [])
-  );
 
   const workspacesDropdownItems = $derived(workspaceMenuItems(
-    directoryWorkspaces,
-    workspaceSearchQuery,
-    onWorkspaceSearchInput,
+    directory.rows,
+    directory.query,
+    directory.search,
     t,
     recentWorkspaceIds
   ));
@@ -112,27 +101,6 @@
   let badgeRound = $state(0);
 
   const pluginNav = $derived(pluginNavItems(extensions.value));
-
-  function onWorkspaceSearchInput(value) {
-    workspaceSearchQuery = value;
-    if (workspaceSearchTimer) {
-      clearTimeout(workspaceSearchTimer);
-      workspaceSearchTimer = null;
-    }
-    workspaceSearchGeneration += 1;
-    const generation = workspaceSearchGeneration;
-    const query = value.trim();
-    if (!query || !$workspacesStore.truncated) {
-      searchedWorkspaces = null;
-      return;
-    }
-    workspaceSearchTimer = setTimeout(async () => {
-      workspaceSearchTimer = null;
-      const result = await workspacesStore.searchWorkspaces(query);
-      if (generation !== workspaceSearchGeneration) return;
-      searchedWorkspaces = result.workspaces;
-    }, 150);
-  }
 
   // Filter nav items based on permissions (registry: navigation/mainNavigation.js)
   const filteredMainNav = $derived(
