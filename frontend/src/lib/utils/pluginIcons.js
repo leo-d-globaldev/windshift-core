@@ -17,6 +17,7 @@ import IconSettings from '@tabler/icons-svelte-runes/icons/settings';
 import IconShield from '@tabler/icons-svelte-runes/icons/shield';
 import IconShieldCheck from '@tabler/icons-svelte-runes/icons/shield-check';
 import IconShieldLock from '@tabler/icons-svelte-runes/icons/shield-lock';
+import IconSparkles from '@tabler/icons-svelte-runes/icons/sparkles';
 import IconUsers from '@tabler/icons-svelte-runes/icons/users';
 import IconUsersGroup from '@tabler/icons-svelte-runes/icons/users-group';
 
@@ -42,6 +43,7 @@ const pluginIconMap = {
   eye: IconEye,
   'clipboard-list': IconClipboardList,
   clock: IconClock,
+  sparkles: IconSparkles,
 };
 
 /**

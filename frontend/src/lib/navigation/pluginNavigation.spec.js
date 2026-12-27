@@ -13,6 +13,16 @@ const ext = (overrides = {}) => ({
 });
 
 describe('pluginNavItems', () => {
+  it('marks an entry with group "bottom" for the foot of the sidebar', () => {
+    const items = pluginNavItems({
+      [PLUGIN_NAV_POINT]: [ext(), ext({ id: 'me', label: 'Mine', group: 'bottom' })],
+    });
+    expect(items.map((i) => [i.extensionId, i.bottom])).toEqual([
+      ['me', true],
+      ['planner', false],
+    ]);
+  });
+
   it('turns main.nav extensions into sidebar entries', () => {
     expect(pluginNavItems({ [PLUGIN_NAV_POINT]: [ext()] })).toEqual([
       {
@@ -22,10 +32,16 @@ describe('pluginNavItems', () => {
         label: 'Planner',
         icon: 'users',
         description: undefined,
+        bottom: false,
         href: '/plugins/tempo-planning/planner',
         src: '/api/plugins/tempo-planning/assets/index.html',
       },
     ]);
+  });
+
+  it('has the background page that reports a count, when the manifest names one', () => {
+    const [item] = pluginNavItems({ [PLUGIN_NAV_POINT]: [ext({ badge: 'badge.html' })] });
+    expect(item.badgeSrc).toBe('/api/plugins/tempo-planning/assets/badge.html');
   });
 
   it('ignores other extension points and missing data', () => {

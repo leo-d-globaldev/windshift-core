@@ -13,6 +13,7 @@
   import { workspaceMenuItems } from '../navigation/workspaceMenu.js';
   import { pluginNavItems } from '../navigation/pluginNavigation.js';
   import { extensions, loadExtensions } from '../stores/extensions.svelte.js';
+  import { listenForPluginBadges, pluginBadges } from '../stores/pluginBadges.svelte.js';
   import { resolvePluginIcon } from '../utils/pluginIcons.js';
   import IconPuzzle from '@tabler/icons-svelte-runes/icons/puzzle';
   import { isTauri as getIsTauri } from '../utils/isTauri.js';
@@ -81,7 +82,23 @@
     void loadRecentWorkspaceOrder();
     // Plugin `main.nav` entries; quiet because plugins may be disabled on this instance.
     void loadExtensions({ quiet: true });
+    const stopBadges = listenForPluginBadges();
+    // Not while the page itself is still loading; again now and then for a tab that stays open.
+    const first = setTimeout(() => (badgeRound = 1), BADGE_DELAY_MS);
+    const again = setInterval(() => {
+      if (!document.hidden) badgeRound += 1;
+    }, BADGE_REFRESH_MS);
+    return () => {
+      stopBadges();
+      clearTimeout(first);
+      clearInterval(again);
+    };
   });
+
+  const BADGE_DELAY_MS = 2000;
+  const BADGE_REFRESH_MS = 30 * 60 * 1000;
+  /** 0 = not loaded yet; every new number loads the plugins' badge pages again. */
+  let badgeRound = $state(0);
 
   const pluginNav = $derived(pluginNavItems(extensions.value));
 
@@ -130,6 +147,14 @@
     }
   }
 </script>
+
+{#if badgeRound > 0}
+  {#key badgeRound}
+    {#each pluginNav.filter((item) => item.badgeSrc) as item (item.id)}
+      <iframe src={item.badgeSrc} title="{item.label} count" hidden aria-hidden="true" tabindex="-1"></iframe>
+    {/each}
+  {/key}
+{/if}
 
 {#snippet sidebarHeader()}
   <!-- Logo -->
@@ -210,10 +235,11 @@
     {/each}
 
     <!-- Plugin pages (`main.nav` extensions), after the built-in entries -->
-    {#each pluginNav as item (item.id)}
+    {#each pluginNav.filter((entry) => !entry.bottom) as item (item.id)}
       <NavLink
         id="nav-{item.id}"
         icon={resolvePluginIcon(item.icon, IconPuzzle)}
+        badge={pluginBadges.get(item.id)}
         label={item.label}
         href={item.href}
         isActive={$currentRoute.view === 'plugin-page' &&
@@ -316,6 +342,21 @@
         <IconLayoutSidebarLeftExpand class="w-5 h-5" />
       {/if}
     </button>
+    <!-- Plugin pages placed at the foot (`"group": "bottom"`) -->
+    {#each pluginNav.filter((entry) => entry.bottom) as item (item.id)}
+      <NavLink
+        id="nav-{item.id}"
+        icon={resolvePluginIcon(item.icon, IconPuzzle)}
+        badge={pluginBadges.get(item.id)}
+        label={item.label}
+        href={item.href}
+        isActive={$currentRoute.view === 'plugin-page' &&
+          $currentRoute.params.plugin === item.pluginName &&
+          $currentRoute.params.extension === item.extensionId}
+        expanded={$uiStore.navExpanded}
+        onclick={closePopoverSurface}
+      />
+    {/each}
     <!-- Bottom Nav Links -->
     {#each filteredBottomNav as item (item.id)}
       <NavLink
