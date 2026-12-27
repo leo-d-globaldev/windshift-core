@@ -61,10 +61,9 @@ export function workspaceMenuItems(workspaces, searchQuery, onSearch, t, recentW
       items.push({ type: 'text', text: t('nav.searchToFindMore') });
     }
     items.push({ type: 'divider' });
-  } else if (activeRegularWorkspaces.length > 0 && searchQuery) {
-    // Show "no results" only if there are workspaces but search didn't match
+  } else if (search) {
     items.push({ type: 'text', text: t('nav.noWorkspacesMatch') }, { type: 'divider' });
-  } else if (activeRegularWorkspaces.length === 0) {
+  } else {
     items.push({ type: 'text', text: t('nav.noWorkspacesFound') }, { type: 'divider' });
   }
 
